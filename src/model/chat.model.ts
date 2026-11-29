@@ -4,7 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { timeStamp } from "node:console";
 import type { RowDataPacket } from "mysql2";
 
-export async function createChat(userAId: number, userBId: number) {
+export async function createChat() {
     const [result] = await db.execute(
         "insert into chats() values()"
     );
@@ -12,16 +12,23 @@ export async function createChat(userAId: number, userBId: number) {
     return result;
 }
 
+export async function addChatMembers(chatId: number, members: number[]) {
 
-export async function addChatMembers(chatId: number, userAId: number, userBId: number) {
+    const values = members.flatMap(userId => [chatId, userId]);
+
+    const placeholders = members
+        .map(() => "(?, ?)")
+        .join(", ");
 
     const [result] = await db.execute(
-        "insert into chat_members (chat_id, user_id) VALUES (?, ?), (?, ?)",
-        [chatId, userAId, chatId, userBId]
+        `INSERT INTO chat_members (chat_id, user_id)
+         VALUES ${placeholders}`,
+        values
     );
 
     return result;
 }
+
 
 export async function sendMessage(chatId: string, senderId: Number, text: string) {
     const messageRef = await firestore.collection("chat")
@@ -105,4 +112,32 @@ export async function getUserChats(userId: number) {
         createdAt: chat.createdAt,
         members: String(chat.members).split(",").map(Number)
     }));
+}
+
+export async function editMessage(chatId: string, messageId: string, senderId: number, newText: string) {
+
+    const messageRef = firestore
+        .collection("chat")
+        .doc(chatId)
+        .collection("message")
+        .doc(messageId);
+
+    const message = await messageRef.get();
+
+    if (!message.exists) {
+        throw new Error("Message not found");
+    }
+
+    const messageData = message.data();
+
+    if (messageData?.senderId !== senderId) {
+        throw new Error("You can only edit your own messages");
+    }
+
+    await messageRef.update({
+        text: newText,
+        updatedAt: new Date()
+    });
+
+    return true;
 }
