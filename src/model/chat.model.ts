@@ -141,3 +141,25 @@ export async function editMessage(chatId: string, messageId: string, senderId: n
 
     return true;
 }
+
+export async function deleteMessage(chatId: string, messageId: string, senderId: number) {
+    const messageRef = await firestore.collection("chat")
+        .doc(chatId)
+        .collection("message")
+        .doc(messageId);
+
+    const message = await messageRef.get()
+    if (!message.exists) {
+        throw new Error("Message not found")
+    }
+
+    const messageData = message.data();
+    if (messageData?.senderId !== senderId) {
+        throw new Error("You can only delete your own messages");
+    }
+
+    await messageRef.delete();
+
+    return true;
+
+}

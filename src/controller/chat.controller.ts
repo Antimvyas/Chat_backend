@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
 
-import { createChat, addChatMembers, sendMessage, getMessage, markMessageAsRead, updateLastSeen, getUserChats,editMessage } from "../model/chat.model.js";
+import { createChat, addChatMembers, sendMessage, getMessage, markMessageAsRead, updateLastSeen, getUserChats, editMessage, deleteMessage } from "../model/chat.model.js";
 import { get } from "node:http"
 
 
-export async function createChatController(req: Request,res: Response) {
+export async function createChatController(req: Request, res: Response) {
     try {
 
         const { members } = req.body;
@@ -154,6 +154,53 @@ export async function editMessageController(req: Request, res: Response) {
         return res.status(500).json({
             success: false,
             message: "Failed to update message"
+        });
+    }
+}
+
+export async function deleteMessageController(req: Request, res: Response) {
+    try {
+        const chatId = String(req.params.chatId);
+        const messageId = String(req.params.messageId);
+
+        const { senderId } = req.body;
+
+        if (!senderId) {
+            return res.status(400).json({
+                success: false,
+                message: "senderId is required"
+            });
+        }
+
+        await deleteMessage(chatId, messageId, senderId);
+
+        return res.status(200).json({
+            success: true,
+            message: "Message deleted successfully"
+        });
+
+    } catch (error) {
+        console.log(error);
+
+        const message = error instanceof Error ? error.message : "";
+
+        if (message === "Message not found") {
+            return res.status(404).json({
+                success: false,
+                message
+            });
+        }
+
+        if (message === "You can only delete your own messages") {
+            return res.status(403).json({
+                success: false,
+                message
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to delete message"
         });
     }
 }
